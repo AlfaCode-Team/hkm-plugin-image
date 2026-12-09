@@ -13,7 +13,8 @@
         "php": ">=8.4",
         "ext-gd": "*",
         "jcupitt/vips": "^2.6",
-        "alfacode-team/php-service-platform": "dev-master"
+        "alfacode-team/php-service-platform": "dev-master",
+        "alfacode-team/hkm-plugin-security-filters": "dev-main"
     },
     "suggest": {
         "ext-imagick": "Richer format support when IMAGE_DRIVER=imagick"
@@ -27,6 +28,7 @@
         ]
     },
     "require-dev": {
+        "alfacode-team/hkm-plugin-i18n": "dev-main",
         "phpunit/phpunit": "^11 || ^12 || ^13"
     },
     "repositories": [

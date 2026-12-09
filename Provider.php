@@ -10,7 +10,14 @@ use AlfacodeTeam\PhpServicePlatform\Kernel\Events\EventBus;
 use AlfacodeTeam\PhpServicePlatform\Kernel\Pipelines\Cli\CliPipeline;
 use AlfacodeTeam\PhpServicePlatform\Kernel\Pipelines\Http\HttpPipeline;
 use AlfacodeTeam\PhpServicePlatform\Kernel\Pipelines\Worker\WorkerPipeline;
+use AlfacodeTeam\PhpServicePlatform\Kernel\Ports\LoggerPort;
+use AlfacodeTeam\PhpServicePlatform\Kernel\Ports\StoragePort;
 use Plugins\Image\API\Contracts\ImageProcessorContract;
+use Plugins\Image\API\Contracts\ImageTransformContract;
+use Plugins\Image\Application\Services\DerivativeRenderer;
+use Plugins\Image\Application\Services\FocalPointDetector;
+use Plugins\Image\Application\Services\ImageTransformService;
+use Plugins\Image\Infrastructure\Analysis\GdPixelGridReader;
 use Plugins\Image\Infrastructure\Engines\GdImageEngine;
 use Plugins\Image\Infrastructure\Engines\ImagickImageEngine;
 use Plugins\Image\Infrastructure\Engines\VipsImageEngine;
@@ -52,15 +59,46 @@ final class Provider implements ModuleContract
     /** @return list<class-string> */
     public function exposes(): array
     {
-        return [ImageProcessorContract::class];
+        return [ImageProcessorContract::class, ImageTransformContract::class];
     }
 
     public function register(ModuleContainer $container): void
     {
-        if ($container->has(ImageProcessorContract::class)) {
-            return; // a project already provided ImageProcessorContract
+        // A project may provide either contract itself; each is bound only when
+        // nobody has.
+        if (!$container->has(ImageProcessorContract::class)) {
+            $this->bindEngine($container);
         }
 
+        if (!$container->has(ImageTransformContract::class)) {
+            $this->bindTransform($container);
+        }
+    }
+
+    /**
+     * The signed-derivative service. Bound with bind() (public), never
+     * bindInternal(): the controller resolves it from outside this module's own
+     * scope. StoragePort and LoggerPort are app-lifetime ports and resolve
+     * through the core container.
+     */
+    private function bindTransform(ModuleContainer $container): void
+    {
+        $container->bind(ImageTransformContract::class, static function (ModuleContainer $c): ImageTransformContract {
+            $engine   = $c->make(ImageProcessorContract::class);
+            $detector = new FocalPointDetector($engine, new GdPixelGridReader());
+
+            return new ImageTransformService(
+                storage:     $c->make(StoragePort::class),
+                renderer:    new DerivativeRenderer($engine, $detector, max(1, (int) image_config('transform_max_dimension', 4096))),
+                detector:    $detector,
+                logger:      $c->has(LoggerPort::class) ? $c->make(LoggerPort::class) : null,
+                cachePrefix: (string) image_config('transform_cache_prefix', 'derivatives'),
+            );
+        });
+    }
+
+    private function bindEngine(ModuleContainer $container): void
+    {
         $quality   = (int) image_config('quality', 82);
         $driver    = strtolower((string) image_config('driver', 'gd'));
         $maxWidth  = (int) image_config('max_width', 8000);

@@ -4,7 +4,34 @@ All notable changes to `hkm-plugin-image` are documented here. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.3.0] — 2026-12-09
+`module.json` already reads 1.3.0 for this set.
+
+### Added
+
+- **Signed derivative endpoint**: `GET /img/{path:path}` (route name
+  `image.transform`) serves resize / crop / format / quality of a stored image
+  as jpg, png, webp or avif, cached on `StoragePort` under
+  `IMAGE_TRANSFORM_CACHE_PREFIX`. Enforced by the kernel-shipped `signed`
+  route filter from `hkm-plugin-security-filters`; the plugin has no signing
+  code of its own. `image_url()` mints the URL through
+  `UrlGenerator::signedRoute()`. Options `w h fit fmt q v`; `422` on bad
+  options, `404` on a missing source, `ETag` / `304`.
+- **`ImageTransformContract`** (`transform()`, `cacheKey()`, `focalPoint()`).
+- **Smart crop** (`fit=smart`): a no-model focal point (colour contrast plus
+  gradient, summed-area window, mean-shift) that works on every engine and is
+  measured in the same upright frame the engine crops in, so EXIF orientation
+  needs no translation. Pinned for all eight orientations on GD and libvips.
+- Config: `IMAGE_TRANSFORM_MAX_DIMENSION` (4096), `IMAGE_TRANSFORM_CACHE_PREFIX`
+  (`derivatives`), `IMAGE_TRANSFORM_CACHE_TTL` (604800). English and French
+  messages under the `image::` namespace.
+
+### Changed
+
+- **Requires `hkm-plugin-security-filters`** (`"requiresFilters": ["signed"]`):
+  the new route is only safe behind that filter, so a project loading this
+  plugin without it now fails its boot, naming the filter. Previously the
+  plugin had no routes. `composer.json` requires it.
 
 ## [1.2.0] - 2026-10-16
 

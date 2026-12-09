@@ -83,4 +83,18 @@ return [
     */
     'watermark_ttf_path' => (string) (env('IMAGE_WATERMARK_TTF_PATH') ?: ''),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Signed derivative endpoint (GET /img/{path})
+    |--------------------------------------------------------------------------
+    | transform_max_dimension  the longest side (w or h) a URL may ask for. The
+    |                          signature already limits WHO may ask; this limits
+    |                          what an honest URL can cost to render
+    | transform_cache_prefix   where derivatives are kept on StoragePort
+    | transform_cache_ttl      Cache-Control max-age in seconds (browsers/CDN)
+    */
+    'transform_max_dimension' => (int) (env('IMAGE_TRANSFORM_MAX_DIMENSION') ?: 4096),
+    'transform_cache_prefix'  => (string) (env('IMAGE_TRANSFORM_CACHE_PREFIX') ?: 'derivatives'),
+    'transform_cache_ttl'     => (int) (env('IMAGE_TRANSFORM_CACHE_TTL') ?: 604800),
+
 ];

@@ -119,3 +119,57 @@ if (!function_exists('image_allowed_mime_types')) {
         return array_values($list);
     }
 }
+
+if (!function_exists('image_trans')) {
+    /**
+     * Translate a string of this plugin, or say it in English when no
+     * translator is bound.
+     *
+     * trans_or() lives in the I18n plugin, which this plugin does not require:
+     * on a project without it, calling trans_or() directly would be a fatal
+     * "undefined function" in the middle of an error response. So this asks for
+     * it only when it exists and otherwise substitutes :placeholders into the
+     * English default itself — the catalogue can then only ever improve the
+     * output.
+     *
+     * @param array<string, string|int|float> $replace
+     */
+    function image_trans(string $key, string $default, array $replace = []): string
+    {
+        if (function_exists('trans_or')) {
+            return trans_or('image::' . $key, $default, $replace);
+        }
+
+        $pairs = [];
+        foreach ($replace as $name => $value) {
+            $pairs[':' . $name] = (string) $value;
+        }
+
+        return strtr($default, $pairs);
+    }
+}
+
+if (!function_exists('image_url')) {
+    /**
+     * A SIGNED URL for a derivative of a stored image (the route
+     * `image.transform`, enforced by the `signed` filter).
+     *
+     *   image_url('uploads/2026/photo.jpg', ['w' => 320, 'h' => 320, 'fit' => 'smart', 'fmt' => 'webp']);
+     *   image_url('uploads/2026/photo.jpg', ['w' => 640], expiresIn: 3600);
+     *
+     * Every option is part of the signature: changing one in the browser
+     * invalidates the URL, which is what stops a visitor asking this server for
+     * ten thousand sizes. Options: w, h, fit (cover|contain|stretch|smart),
+     * fmt (jpg|png|webp|avif), q (1-100), v (cache-busting tag).
+     *
+     * Without $expiresIn the URL never expires, so it can be cached forever by a
+     * CDN — the usual choice for an <img>. Give one for a link you hand out.
+     *
+     * @param array<string, string|int> $options
+     */
+    function image_url(string $path, array $options = [], ?int $expiresIn = null, bool $absolute = false): string
+    {
+        return \AlfacodeTeam\PhpServicePlatform\Kernel\Routing\UrlGenerator::fromManifest((string) (env('APP_URL') ?: ''))
+            ->signedRoute('image.transform', ['path' => ltrim($path, '/')] + $options, $expiresIn, $absolute);
+    }
+}
